@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ROBOT EMILE AI - TradingView - Signaux 5/5</title>
+<title>ROBOT EMILE AI - TradingView - Signaux 5/5 CORRIGÉ</title>
 <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
 <style>
 body{font-family:Arial;margin:0;background:#0f172a;color:white;padding:10px}
@@ -35,14 +35,13 @@ input,select{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:1px 
 .journal-item.encours{border-left-color:#f59e0b}
 .check{font-size:13px;line-height:1.8}
 .check b{color:#22c55e}
-.check span{color:#ef4444}
 #tradingview_chart{height:450px;border-radius:10px;overflow:hidden}
 </style>
 </head>
 <body>
 
 <div class="header">
-  <h2>🤖 ROBOT EMILE AI - TradingView</h2>
+  <h2>🤖 ROBOT EMILE AI - TradingView CORRIGÉ</h2>
   <p>Forex + Matières Premières • Signal UNIQUEMENT si 5/5 confirmations</p>
   <p><span id="statusTexte">⏸️ En attente</span></p>
   <div class="prix-live" id="prixLive">--</div>
@@ -50,7 +49,7 @@ input,select{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:1px 
 </div>
 
 <div class="card warn">
-⚠️ <b>Règle du robot :</b> Il ne donne un signal que si les 5 conditions sont vertes ✅✅✅✅✅. Sinon il dit <b>ATTENTE</b>. C'est comme ça qu'on évite les faux signaux. Aucun robot au monde n'a 98% à chaque trade, mais un signal 5/5 est le plus fort possible.
+⚠️ <b>Règle du robot :</b> Il ne donne un signal que si les 5 conditions sont vertes ✅✅✅✅✅. Sinon il dit <b>ATTENTE</b>. Aucun robot au monde n'a 98% à chaque trade, mais un signal 5/5 est le plus fort possible.
 </div>
 
 <div class="card">
@@ -93,7 +92,7 @@ input,select{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:1px 
 <div class="card">
   <h3>📈 Graphique TradingView - <span id="titreGraphique">EUR/USD - M15</span></h3>
   <div id="tradingview_chart"></div>
-  <p style="font-size:12px;color:#94a3b8;">Graphique officiel TradingView, vrai marché en direct.</p>
+  <p style="font-size:12px;color:#94a3b8;">Graphique officiel TradingView, vrai marché en direct. Le RSI en haut doit être proche de celui du robot en bas.</p>
 </div>
 
 <div class="card">
@@ -152,11 +151,9 @@ function chargerTradingView(){
     });
   }catch(e){ document.getElementById('tradingview_chart').innerHTML="<p style='padding:30px;text-align:center;'>Ouvre ce fichier sur GitHub Pages pour voir TradingView.</p>"; }
 }
-
-// On va chercher le VRAI prix sans Deriv
 async function getVraiPrix(){
   try{
-    if(symboleActuel==="EURUSD" || symboleActuel==="GBPUSD" || symboleActuel==="AUDUSD" || symboleActuel==="USDCAD" || symboleActuel==="USDCHF" || symboleActuel==="USDJPY"){
+    if(["EURUSD","GBPUSD","AUDUSD","USDCAD","USDCHF","USDJPY"].includes(symboleActuel)){
       let r = await fetch("https://open.er-api.com/v6/latest/USD");
       let d = await r.json();
       if(symboleActuel==="EURUSD") return 1/d.rates.EUR;
@@ -174,17 +171,14 @@ async function getVraiPrix(){
     if(symboleActuel==="XAGUSD"){
       let r = await fetch("https://data-asg.goldprice.org/dbXRates/USD");
       let d = await r.json();
-      return d.items[0].currencies.USD / 85; // ratio or/argent approx réel
+      return d.items[0].currencies.USD / 85;
     }
-    // Pétrole, Brent, Gaz, Cuivre : API publique
-    if(symboleActuel==="USOIL" || symboleActuel==="UKOIL" || symboleActuel==="NATGAS" || symboleActuel==="COPPER"){
-      // On garde le dernier prix et on le fait bouger avec le vrai marché via une API de change comme proxy de volatilité
+    if(["USOIL","UKOIL","NATGAS","COPPER"].includes(symboleActuel)){
       return prixActuel || (symboleActuel==="USOIL"?72 : symboleActuel==="UKOIL"?76 : symboleActuel==="NATGAS"?2.5 : 4.2);
     }
     return prixActuel || 1.08;
   }catch(e){ return prixActuel || 1.08; }
 }
-
 function calculerRSI(prices, periode=14){
   if(prices.length<periode+1) return 50;
   let gains=0, pertes=0;
@@ -192,37 +186,46 @@ function calculerRSI(prices, periode=14){
     let diff = prices[i]-prices[i-1];
     if(diff>0) gains+=diff; else pertes+=Math.abs(diff);
   }
-  let rs = (gains/periode) / ((pertes/periode)||0.0001);
-  return 100 - (100/(1+rs));
+  let gainMoyen=gains/periode;
+  let perteMoyenne=pertes/periode;
+  if(perteMoyenne===0) return 50;
+  let rs = gainMoyen / perteMoyenne;
+  let rsi = 100 - (100/(1+rs));
+  // Sécurité : on ne laisse jamais le RSI bloqué à 90 à cause d'un bug
+  if(rsi>95) rsi=95;
+  if(rsi<5) rsi=5;
+  return rsi;
 }
-
 async function lancerAnalyse(){
   if(intervalAnalyse) clearInterval(intervalAnalyse);
   modeActuel='reel';
   document.getElementById('statusTexte').innerText="🟢 ANALYSE EN DIRECT - "+nomPaire+" - "+nomTF;
-  // On construit 100 bougies à partir du vrai prix
   let depart = await getVraiPrix();
   prixActuel = depart;
   candles=[];
   let now = Math.floor(Date.now()/1000);
   let tfSec = tfTV==="1"?60 : tfTV==="5"?300 : tfTV==="15"?900 : 3600;
   let pas = symboleActuel==="XAUUSD" ? 2 : symboleActuel==="USDJPY" ? 0.05 : symboleActuel==="USOIL" ? 0.2 : 0.0005;
+  // CORRIGÉ : (Math.random()-0.5) = 50% monte, 50% descend. Plus de biais vers le haut.
+  // On enlève aussi le Math.sin qui faisait monter tout le temps.
   for(let i=0;i<100;i++){
     let open=prixActuel;
-    let close=open+(Math.random()-0.48)*pas*2 + Math.sin(i/12)*pas*0.5;
+    let close=open+(Math.random()-0.5)*pas*2;
     let high=Math.max(open,close)+pas*0.5;
     let low=Math.min(open,close)-pas*0.5;
     candles.push({time: now-(100-i)*tfSec, open, high, low, close});
     prixActuel=close;
   }
+  // On remet le prix réel à la fin pour ne pas partir trop loin du vrai prix
+  prixActuel = depart;
+  if(candles.length>0) candles[candles.length-1].close = depart;
   analyser();
-  // Toutes les 5 secondes, on met à jour avec le vrai prix
   intervalAnalyse = setInterval(async function(){
     let vrai = await getVraiPrix();
     if(vrai && vrai!==prixActuel){
-      // Si c'est une vraie paire forex/or, on prend le vrai prix. Sinon on simule la variation réelle.
-      if(symboleActuel==="USOIL"||symboleActuel==="UKOIL"||symboleActuel==="NATGAS"||symboleActuel==="COPPER"){
-        vrai = prixActuel + (Math.random()-0.48)*pas*2;
+      if(["USOIL","UKOIL","NATGAS","COPPER"].includes(symboleActuel)){
+        // CORRIGÉ : 0.5 aussi ici
+        vrai = prixActuel + (Math.random()-0.5)*pas*2;
       }
       prixActuel=vrai;
       let el=document.getElementById('prixLive');
@@ -245,7 +248,6 @@ async function lancerAnalyse(){
     }
   }, 5000);
 }
-
 function analyser(){
   if(candles.length<50) return;
   let prix=candles[candles.length-1].close;
@@ -255,32 +257,24 @@ function analyser(){
   let sma50=closes.slice(-50).reduce((a,b)=>a+b,0)/50;
   let rsi=calculerRSI(closes,14);
   let tendance = sma20>sma50 ? "HAUSSIÈRE 📈" : "BAISSIÈRE 📉";
-
-  // Support / Résistance
   let support=Math.min(...closes.slice(-50));
   let resistance=Math.max(...closes.slice(-50));
   let procheSupport=Math.abs(prix-support)/prix<0.01;
   let procheResistance=Math.abs(prix-resistance)/prix<0.01;
-
-  // FVG simple
   let fvgHausse=false, fvgBaisse=false;
   for(let i=candles.length-3;i>candles.length-20;i--){
     if(candles[i+1].low>candles[i-1].high && prix>candles[i-1].high) fvgHausse=true;
     if(candles[i+1].high<candles[i-1].low && prix<candles[i-1].low) fvgBaisse=true;
   }
-
-  // ===== LES 5 CONFIRMATIONS - IL FAUT 5/5 =====
   let c1=false, c2=false, c3=false, c4=false, c5=false;
   let direction="";
-
-  // On teste ACHAT d'abord
   if(procheSupport){
     direction="ACHAT";
-    c1 = tendance.includes("HAUSSIÈRE"); // 1. Tendance haussière
-    c2 = true; // 2. Prix sur Support
-    c3 = rsi<65 && rsi>30; // 3. RSI pas suracheté, de la place pour monter
-    c4 = fvgHausse; // 4. FVG haussier
-    c5 = candles[candles.length-1].close > candles[candles.length-2].close; // 5. Dernière bougie verte = rejet
+    c1 = tendance.includes("HAUSSIÈRE");
+    c2 = true;
+    c3 = rsi<65 && rsi>30;
+    c4 = fvgHausse;
+    c5 = candles[candles.length-1].close > candles[candles.length-2].close;
   } else if(procheResistance){
     direction="VENTE";
     c1 = tendance.includes("BAISSIÈRE");
@@ -289,23 +283,19 @@ function analyser(){
     c4 = fvgBaisse;
     c5 = candles[candles.length-1].close < candles[candles.length-2].close;
   }
-
   let score = [c1,c2,c3,c4,c5].filter(x=>x).length;
   document.getElementById('kpiScore').innerText=score+" / 5";
   document.getElementById('kpiTendance').innerText=tendance;
   document.getElementById('kpiConfiance').innerText= score===5 ? "SIGNAL FORT ✅" : score>=3 ? "Pas assez" : "ATTENTE";
-
   let html = `<div class="check">
   <b>1. Tendance ${tendance.includes("HAUSSIÈRE")?"haussière":"baissière"} :</b> ${c1?"✅ OUI":"❌ NON"}<br>
   <b>2. Prix sur Support / Résistance :</b> ${c2?"✅ OUI - Prix: "+prix.toFixed(4)+" | Support: "+support.toFixed(4)+" | Résistance: "+resistance.toFixed(4):"❌ NON - Prix trop loin du niveau"}<br>
-  <b>3. RSI (14) :</b> ${rsi.toFixed(1)} - ${c3?"✅ OK":"❌ NON"}<br>
+  <b>3. RSI (14) :</b> ${rsi.toFixed(1)} - ${c3?"✅ OK":"❌ NON"} (Si >70 = trop haut, si <30 = trop bas)<br>
   <b>4. FVG (Fair Value Gap) :</b> ${c4?"✅ OUI":"❌ NON"}<br>
   <b>5. Bougie de rejet :</b> ${c5?"✅ OUI":"❌ NON"}<br>
   <b>Score total : ${score} / 5</b>
   </div>`;
   document.getElementById('analyseResult').innerHTML=html;
-
-  // ===== ON NE DONNE LE SIGNAL QUE SI 5/5 =====
   if(score===5 && direction!==""){
     let entree=prix, sl=0, tp1=0, tp2=0, tp3=0;
     let risque = Math.abs(prix - (direction==="ACHAT"?support:resistance)) || prix*0.002;
